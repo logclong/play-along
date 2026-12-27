@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Along: guitar chord play-along</title>
+<style>
+  body { font: 17px/1.6 system-ui, sans-serif; max-width: 680px; margin: 3rem auto; padding: 0 1.2rem; color: #222; }
+  h1 { margin-bottom: .2rem; } .sub { color: #666; margin-top: 0; }
+  a { color: #0a58ca; } footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; color: #555; }
+</style>
+</head>
+<body>
+<h1>Play Along</h1>
+<p class="sub">A local web app for playing guitar along with songs.</p>
+<p>The chord sheet scrolls with the music and highlights each chord as it happens, with diagrams for the
+current and next chord. Chord timings come from time-synced lyrics, from listening through the microphone,
+from an audio file, or from tapping along by hand.</p>
+<p>It runs on your own computer: download the code from
+<a href="https://github.com/logclong/play-along">GitHub</a>, run <code>python server.py</code>, and open
+<code>http://127.0.0.1:8765/</code>.</p>
+<footer>
+  <p>Tempo, key and time signature data provided by <a href="https://getsongbpm.com">GetSongBPM</a>.<br>
+  Synced lyrics from <a href="https://lrclib.net">LRCLIB</a>. Track details from the Spotify Web API.</p>
+</footer>
+</body>
+</html>
