@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Along – Songs</title>
+<style>
+:root{--bg:#121214;--panel:#1a1a1e;--line:#2b2b31;--text:#e9e7e3;--dim:#8d8c93;--accent:#f2b84b;--rec:#ef5b5b;--ok:#5ec2a5}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:#26262c;border:1px solid #34343b;border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover{background:#303037}
+button.primary{background:var(--accent);border-color:var(--accent);color:#141414;font-weight:600}
+button.primary:hover{filter:brightness(1.07)}
+button.danger{color:#ff9b9b}
+input[type=text],input[type=number],input[type=search],textarea{background:#101013;border:1px solid #34343b;border-radius:8px;padding:8px 10px;width:100%}
+textarea{font:14px/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;resize:vertical;min-height:320px;white-space:pre;overflow:auto}
+a{color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 22px 80px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+h1{margin:0;font-size:26px;letter-spacing:.01em}
+h1 small{display:block;font-size:13px;color:var(--dim);font-weight:400;margin-top:2px}
+header .grow{flex:1}
+#search{max-width:260px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;transition:border-color .1s}
+.card:hover{border-color:#44444c}
+.card .t{font-size:19px;font-weight:700;text-decoration:none;color:var(--text)}
+.card .t:hover{color:var(--accent)}
+.card .a{color:var(--dim);font-size:14px;margin-top:-6px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;border:1px solid #3a3a42;border-radius:20px;padding:1px 9px;color:var(--dim)}
+.tag.ok{border-color:#2f6b5b;color:var(--ok)}
+.card .acts{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.card .acts .open{flex:1;text-align:center;text-decoration:none;background:var(--accent);color:#141414;border-radius:8px;padding:7px;font-weight:600}
+.empty{color:var(--dim);text-align:center;padding:60px 20px;border:1px dashed #34343b;border-radius:14px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:0;width:min(940px,96vw);max-height:94vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.ed{display:flex;flex-direction:column;max-height:94vh}
+.ed-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.ed-head h2{margin:0;font-size:18px;flex:1}
+.ed-body{overflow:auto;padding:18px 20px;display:grid;grid-template-columns:300px 1fr;gap:18px}
+.ed-foot{display:flex;gap:10px;align-items:center;padding:14px 20px;border-top:1px solid var(--line)}
+.ed-foot .grow{flex:1}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f > label{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.f .row{display:flex;gap:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12.5px;color:var(--dim)}
+#sheetInfo{font-size:12.5px;color:var(--dim);margin-top:4px}
+#sheetInfo.ok{color:var(--ok)}
+#lrcResults{display:flex;flex-direction:column;gap:4px;margin-top:4px;max-height:180px;overflow:auto}
+#lrcResults button{text-align:left;font-size:13px;padding:5px 8px}
+#status{font-size:13px;color:var(--dim)}
+.quick{background:#141417;border:1px solid var(--line);border-radius:12px;padding:12px 12px 2px;margin-bottom:14px}
+#fillLog{display:flex;flex-direction:column;gap:2px;margin:-4px 0 10px;font-size:12.5px}
+#fillLog .ok{color:var(--ok)} #fillLog .no{color:#d9a35a} #fillLog .run{color:var(--dim)}
+#ugVersions,#spMatches{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#spMatches button{font-size:12px;padding:3px 8px;text-align:left}
+#ugVersions button{font-size:12px;padding:3px 8px}
+#ugVersions button.on{border-color:var(--accent);color:var(--accent)}
+.hint a{color:var(--accent)}
+.card .top{display:flex;gap:12px;align-items:center}
+.card .art{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#26262c;flex:none}
+#artPrev{width:72px;height:72px;border-radius:10px;object-fit:cover;display:none;margin-bottom:10px}
+@media (max-width:760px){.ed-body{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Play Along<small>Your songs, with the chords in time to the music</small></h1>
+    <div class="grow"></div>
+    <input type="search" id="search" placeholder="Search songs…">
+    <button id="keyBtn" title="API keys used by Auto-fill">⚙ API keys</button>
+    <button class="primary" id="addBtn">+ Add song</button>
+  </header>
+  <div id="list" class="grid"></div>
+</div>
+
+<dialog id="keys" style="width:min(560px,94vw)">
+  <form class="ed" id="keyForm">
+    <div class="ed-head"><h2>API keys for Auto-fill</h2><button type="button" id="keyClose">✕</button></div>
+    <div style="padding:16px 20px;overflow:auto">
+      <p class="hint" style="margin-top:0">All optional. Keys are stored in <code>config.json</code> next to the server and never sent to this page. Paste a new value to set one; leave a field blank to keep what's saved. <span id="keyState"></span></p>
+      <h3 style="font-size:14px;margin:14px 0 6px">Spotify: find songs by name <span class="hint" id="ksSpotify"></span></h3>
+      <div class="two">
+        <div class="f"><label for="kSpId">Client ID</label><input type="text" id="kSpId" autocomplete="off"></div>
+        <div class="f"><label for="kSpSecret">Client secret</label><input type="password" id="kSpSecret" autocomplete="off"></div>
+      </div>
+      <p class="hint" style="margin-top:-4px">At <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>: Create app → any name → Redirect URI <code>http://127.0.0.1:8765/</code> → tick "Web API" → Save, then Settings shows the ID and secret.</p>
+      <h3 style="font-size:14px;margin:14px 0 6px">GetSongBPM: tempo, key and time signature <span class="hint" id="ksBpm"></span></h3>
+      <div class="f"><label for="kBpm">API key</label><input type="text" id="kBpm" autocomplete="off"></div>
+      <p class="hint" style="margin-top:-4px">Free at <a href="https://getsongbpm.com/api" target="_blank" rel="noopener">getsongbpm.com/api</a>. Their terms require a visible link back to them, so this page shows one while the key is set. When you register, give the site as <code>http://127.0.0.1:8765/</code>.</p>
+      <h3 style="font-size:14px;margin:14px 0 6px">Web search: find Ultimate Guitar tabs <span class="hint" id="ksSearch"></span></h3>
+      <div class="f"><label for="kBrave">Brave Search API key (recommended: free tier, about 2,000 searches a month)</label><input type="text" id="kBrave" placeholder="paste a new key to set it, or leave blank to keep the current one" autocomplete="off"></div>
+      <p class="hint">Get one at <a href="https://api-dashboard.search.brave.com/" target="_blank" rel="noopener">api-dashboard.search.brave.com</a> (choose the free "Data for Search" plan).</p>
+      <details><summary class="hint">Use Google Programmable Search instead</summary>
+        <div class="f" style="margin-top:8px"><label for="kGoogle">Google API key</label><input type="text" id="kGoogle" autocomplete="off"></div>
+        <div class="f"><label for="kCx">Search engine ID (cx)</label><input type="text" id="kCx" autocomplete="off"></div>
+      </details>
+    </div>
+    <div class="ed-foot"><button type="button" class="danger" id="keyClear">Remove all keys</button><div class="grow"></div><button type="button" id="keyCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="editor">
+  <form class="ed" id="edForm">
+    <div class="ed-head"><h2 id="edTitle">Add song</h2><button type="button" id="edClose" title="Close">✕</button></div>
+    <div class="ed-body">
+      <div>
+        <div class="quick">
+          <div class="f">
+            <label for="fSpotify">Spotify track link</label>
+            <div class="row"><input type="text" id="fSpotify" placeholder="https://open.spotify.com/track/…"><button type="button" class="primary" id="autoBtn">Auto-fill</button></div>
+            <div class="hint">Paste a link (or type the title and artist) and press Auto-fill. It looks up the details, album art, synced lyrics and tempo.</div>
+            <div id="spMatches"></div>
+          </div>
+          <div class="f">
+            <label for="fUg">Chords from Ultimate Guitar</label>
+            <div class="row"><input type="text" id="fUg" placeholder="https://tabs.ultimate-guitar.com/tab/…"><button type="button" id="ugImport">Import</button></div>
+            <div class="hint"><a href="#" id="ugSearch">Search Ultimate Guitar ↗</a> opens in your browser. Copy a "Chords" link back here.</div>
+            <div id="ugVersions"></div>
+          </div>
+          <div id="fillLog"></div>
+        </div>
+        <img id="artPrev" alt="">
+        <div class="f"><label for="fTitle">Title *</label><input type="text" id="fTitle" required></div>
+        <div class="f"><label for="fArtist">Artist</label><input type="text" id="fArtist"></div>
+        <div class="two">
+          <div class="f"><label for="fCapo">Capo fret</label><input type="number" id="fCapo" min="0" max="12" value="0"></div>
+          <div class="f"><label for="fBpm">Tempo (BPM)</label><input type="number" id="fBpm" min="0" max="300" step="0.5" placeholder="optional"></div>
+        </div>
+        <div class="f">
+          <label for="fLrc">Synced lyrics (LRCLIB)</label>
+          <div class="row"><input type="text" id="fLrc" placeholder="https://lrclib.net/tracks/…"><button type="button" id="lrcFind">Find</button></div>
+          <div id="lrcResults"></div>
+        </div>
+        <div class="f">
+          <label for="fAudio">Audio file (optional)</label>
+          <input type="file" id="fAudio" accept="audio/*">
+          <div class="hint" id="audioInfo"></div>
+        </div>
+        <div class="two">
+          <div class="f"><label for="fKey">Key</label><input type="text" id="fKey" placeholder="optional"></div>
+          <div class="f"><label for="fTs">Time signature</label><input type="text" id="fTs" placeholder="4/4"></div>
+        </div>
+        <div class="f"><label for="fNotes">Notes</label><input type="text" id="fNotes" placeholder="e.g. special voicings"></div>
+      </div>
+      <div>
+        <div class="f">
+          <label for="fSheet">Chord sheet</label>
+          <textarea id="fSheet" spellcheck="false" placeholder="[Verse 1]&#10;E&#10;All the old containers that I fill with my past&#10;             F#m&#10;You can find them on the second floor under my bed&#10;&#10;Put each chord line above the lyric it belongs to.&#10;Section names go in [brackets]. Bar-by-bar parts can use | E | A | B |."></textarea>
+          <div class="hint">Load from a text file: <input type="file" id="fSheetFile" accept=".txt,.text,.chopro,.cho,.crd,text/plain"></div>
+          <div id="sheetInfo"></div>
+        </div>
+      </div>
+    </div>
+    <div class="ed-foot">
+      <button type="button" class="danger" id="edDelete">Delete song</button>
+      <span id="status"></span>
+      <div class="grow"></div>
+      <button type="button" id="edCancel">Cancel</button>
+      <button type="submit" class="primary" id="edSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<footer id="credits" class="hint" style="display:none;text-align:center;padding:0 0 30px">Tempo, key and time signature data provided by <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM</a>.</footer>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const AUDIO_HINT = 'Used for auto-detecting chord timings, and can be played instead of Spotify.';
+let songs = [], editing = null;
+let extra = {};   // looked-up details saved with the song: art, album, year, duration, shapes, tuning, ug
+
+async function api(path, opts){
+  const r = await fetch('api/' + path, opts);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('server error ' + r.status));
+  return d;
+}
+
+/* ---------- song list ---------- */
+async function load(){
+  try { songs = await api('songs'); }
+  catch (e){ $('list').innerHTML = `<div class="empty">Can't reach the local server (${esc(e.message)}). Start it by running <code>python server.py</code> in the play-along folder.</div>`; return; }
+  render();
+}
+function render(){
+  const q = $('search').value.trim().toLowerCase();
+  const shown = songs.filter(s => !q || (s.title + ' ' + (s.artist || '')).toLowerCase().includes(q));
+  if (!songs.length){ $('list').innerHTML = '<div class="empty">No songs yet. Click <b>+ Add song</b> and paste a chord sheet.</div>'; return; }
+  if (!shown.length){ $('list').innerHTML = '<div class="empty">No songs match your search.</div>'; return; }
+  $('list').innerHTML = shown.map(s => {
+    const tag = (t, cls) => `<span class="tag ${cls || ''}">${esc(t)}</span>`;
+    const tags = [tag(s.capo ? `Capo ${s.capo}` : 'No capo')];
+    if (s.bpm) tags.push(tag(`${s.bpm} BPM`));
+    if (s.key) tags.push(tag(`Key ${s.key}`));
+    if (s.timeSig && s.timeSig !== '4/4') tags.push(tag(s.timeSig));
+    tags.push(s.chords ? tag(`${s.timed}/${s.chords} chords timed`, s.timed === s.chords ? 'ok' : '') : tag('not synced yet'));
+    if (s.spotify) tags.push(tag('Spotify'));
+    if (s.lrclib) tags.push(tag('Synced lyrics'));
+    if (s.audio) tags.push(tag('Audio file'));
+    const href = 'player.html?song=' + encodeURIComponent(s.id);
+    return `<div class="card">
+      <div class="top">${s.art ? `<img class="art" src="${esc(s.art)}" alt="" loading="lazy">` : '<div class="art"></div>'}
+        <div><a class="t" href="${href}">${esc(s.title)}</a><div class="a">${esc([s.artist || 'Unknown artist', s.year].filter(Boolean).join(' · '))}</div></div></div>
+      <div class="tags">${tags.join('')}</div>
+      <div class="acts"><a class="open" href="${href}">▶ Play along</a><button data-edit="${esc(s.id)}">Edit</button></div>
+    </div>`;
+  }).join('');
+}
+$('search').oninput = render;
+$('list').onclick = e => { const b = e.target.closest('[data-edit]'); if (b) openEditor(b.dataset.edit); };
+
+/* ---------- chord sheet check (same rules as the player) ---------- */
+const CHORD = /^[A-G][#b]?(?:maj|min|m|dim|aug|sus|add|M|\+|o|ø)?(?:[0-9]+)?(?:(?:sus|add|maj|b|#)[0-9]+)*(?:\/[A-G][#b]?)?\*?$/;
+const SKIP_TOKEN = /^(\||\|\||%|-|\/|\(?x\d+\)?|N\.?C\.?)$/i;
+function sheetInfo(text){
+  let chords = 0, sections = 0, lyricLines = 0;
+  for (const raw of text.replace(/\r/g, '').split('\n')){
+    if (!raw.trim()) continue;
+    if (/^\s*\[(.+?)\]/.test(raw)){ sections++; continue; }
+    const t = raw.trim().split(/\s+/).filter(x => x && !SKIP_TOKEN.test(x));
+    if (t.length && t.every(x => CHORD.test(x))) chords += t.length; else lyricLines++;
+  }
+  return {chords, sections, lyricLines};
+}
+function updateSheetInfo(){
+  const text = $('fSheet').value, el = $('sheetInfo');
+  if (!text.trim()){ el.textContent = ''; el.className = ''; return; }
+  const i = sheetInfo(text);
+  el.textContent = `Found ${i.chords} chord changes in ${i.sections} section${i.sections === 1 ? '' : 's'} and ${i.lyricLines} lyric lines` +
+    (i.chords ? '.' : '. No chords found: put each chord line above its lyric, like "E   F#m   A".');
+  el.className = i.chords ? 'ok' : '';
+  const m = text.match(/capo\s*(?:on|at|:)?\s*(?:fret\s*)?(\d{1,2})/i);       // pick up "Capo: 4" from the sheet
+  if (m && !+$('fCapo').value) $('fCapo').value = m[1];
+}
+$('fSheet').oninput = updateSheetInfo;
+$('fSheetFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if ($('fSheet').value.trim() && !confirm('Replace the chord sheet with the contents of ' + f.name + '?')){ e.target.value = ''; return; }
+  $('fSheet').value = await f.text(); updateSheetInfo();
+  if (!$('fTitle').value.trim()) $('fTitle').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+};
+
+/* ---------- LRCLIB search ---------- */
+$('lrcFind').onclick = async () => {
+  const title = $('fTitle').value.trim(), artist = $('fArtist').value.trim(), box = $('lrcResults');
+  if (!title){ box.innerHTML = '<span class="hint">Enter the title (and artist) first.</span>'; return; }
+  box.innerHTML = '<span class="hint">Searching LRCLIB…</span>';
+  try {
+    const q = new URLSearchParams({track_name: title}); if (artist) q.set('artist_name', artist);
+    const list = await (await fetch('https://lrclib.net/api/search?' + q)).json();
+    const synced = list.filter(x => x.syncedLyrics);
+    if (!synced.length){ box.innerHTML = '<span class="hint">No time-synced lyrics found on LRCLIB.</span>'; return; }
+    box.innerHTML = synced.slice(0, 8).map(x => {
+      const d = Math.round(x.duration || 0);
+      return `<button type="button" data-id="${x.id}">${esc(x.trackName)} · ${esc(x.artistName)} · ${Math.floor(d/60)}:${String(d%60).padStart(2,'0')}${x.albumName ? ' · ' + esc(x.albumName) : ''}</button>`;
+    }).join('');
+  } catch (e){ box.innerHTML = `<span class="hint">LRCLIB search failed: ${esc(e.message)}</span>`; }
+};
+$('lrcResults').onclick = e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  $('fLrc').value = 'https://lrclib.net/tracks/' + b.dataset.id; $('lrcResults').innerHTML = '';
+};
+
+/* ---------- auto-fill from Spotify, LRCLIB, SongBPM and Ultimate Guitar ---------- */
+function log(text, cls){ const d = document.createElement('div'); d.className = cls || 'run'; d.textContent = text; $('fillLog').appendChild(d); return d; }
+function settle(el, text, ok){ el.textContent = text; el.className = ok ? 'ok' : 'no'; }
+function showArt(){ const i = $('artPrev'); if (extra.art){ i.src = extra.art; i.style.display = 'block'; } else i.style.display = 'none'; }
+const setIfEmpty = (id, v) => { if (v != null && v !== '' && !String($(id).value).trim()) $(id).value = v; };
+// "E* ... 0-14-14-13-0-0" style voicing notes inside a sheet -> chord shapes
+function voicingsFromSheet(text){
+  const out = {}; const re = /([A-G][#b]?[A-Za-z0-9#\/]*\*?)[^\n\[]{0,60}?\b((?:x|X|\d{1,2})(?:-(?:x|X|\d{1,2})){5})\b/g; let m;
+  while ((m = re.exec(text))) out[m[1]] = m[2].split('-').map(v => /x/i.test(v) ? 'x' : +v);
+  return out;
+}
+async function lrclibBest(title, artist, duration){
+  const q = new URLSearchParams({track_name: title}); if (artist) q.set('artist_name', artist);
+  const list = (await (await fetch('https://lrclib.net/api/search?' + q)).json()).filter(x => x.syncedLyrics);
+  if (!list.length) return null;
+  const words = x => (x.lyricsfile && /words:/.test(x.lyricsfile)) ? 1 : 0;
+  list.sort((a, b) => (duration ? Math.abs(a.duration - duration) - Math.abs(b.duration - duration) : 0) || (words(b) - words(a)));
+  return list[0];
+}
+function applySpotify(d){
+  $('fSpotify').value = d.spotify;
+  setIfEmpty('fTitle', d.title); setIfEmpty('fArtist', d.artist);
+  Object.assign(extra, {art: d.art || extra.art, album: d.album || extra.album, year: d.year || extra.year, duration: d.duration || extra.duration});
+  showArt();
+}
+const fmtDur = s => s ? Math.floor(s/60) + ':' + String(s%60).padStart(2,'0') : '';
+async function autoFill(){
+  $('fillLog').innerHTML = ''; $('spMatches').innerHTML = ''; $('autoBtn').disabled = true;
+  try {
+    // no link yet: find the track on Spotify by title/artist (needs Spotify keys)
+    if (!$('fSpotify').value.trim() && $('fTitle').value.trim() && keys.spotify){
+      const l = log('Spotify: searching by title…');
+      try {
+        const d = await api(`lookup/spotifysearch?title=${encodeURIComponent($('fTitle').value.trim())}&artist=${encodeURIComponent($('fArtist').value.trim())}`);
+        const best = d.results[0];
+        if (best && best.score >= ($('fArtist').value.trim() ? 5 : 3)){   /* with an artist typed, it must match too */
+          $('fSpotify').value = best.spotify;
+          settle(l, `Spotify: found ${best.title} · ${best.artist}${best.album ? ' · ' + best.album : ''}`, true);
+          if (d.results.length > 1) $('spMatches').innerHTML = '<span class="hint">Not it?</span>' + d.results.slice(1, 6).map((r, i) =>
+            `<button type="button" data-sp="${esc(r.spotify)}">${esc(r.title)} · ${esc(r.artist)}${r.year ? ' · ' + r.year : ''} · ${fmtDur(r.duration)}</button>`).join('');
+        } else settle(l, 'Spotify: no matching track found.', false);
+      } catch (e){ settle(l, 'Spotify: ' + e.message, false); }
+    }
+    const sp = $('fSpotify').value.trim();
+    if (sp){
+      const l = log('Spotify: looking up the track…');
+      try {
+        const d = await api('lookup/spotify?url=' + encodeURIComponent(sp));
+        applySpotify(d);
+        settle(l, `Spotify: ${d.title} · ${d.artist}${d.year ? ' · ' + d.year : ''}${d.duration ? ' · ' + fmtDur(d.duration) : ''}`, true);
+      } catch (e){ settle(l, 'Spotify: ' + e.message, false); }
+    }
+    const title = $('fTitle').value.trim(), artist = $('fArtist').value.trim();
+    if (!title){ log('Enter a title (or a Spotify link) so the rest can be looked up.', 'no'); return; }
+    const jobs = [];
+    if (!$('fLrc').value.trim()){
+      const l = log('Synced lyrics: searching LRCLIB…');
+      jobs.push(lrclibBest(title, artist, extra.duration).then(x => {
+        if (!x) return settle(l, 'Synced lyrics: none on LRCLIB for this song.', false);
+        $('fLrc').value = 'https://lrclib.net/tracks/' + x.id;
+        const off = extra.duration ? Math.abs(x.duration - extra.duration) : 0;
+        settle(l, `Synced lyrics: found (${x.trackName} · ${x.artistName}${off > 2 ? `, ${Math.round(off)} s longer/shorter than the Spotify track` : ''})`, off <= 2);
+      }).catch(e => settle(l, 'Synced lyrics: ' + e.message, false)));
+    }
+    if ((!+$('fBpm').value || !$('fKey').value.trim()) && artist){
+      const l = log(`Tempo: checking ${keys.getsongbpm ? 'GetSongBPM' : 'SongBPM'}…`);
+      jobs.push(api(`lookup/bpm?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`).then(d => {
+        if (!+$('fBpm').value) $('fBpm').value = d.bpm;
+        setIfEmpty('fKey', d.key); setIfEmpty('fTs', d.timeSig);
+        settle(l, `Tempo: ${d.bpm} BPM${d.key ? ', key ' + d.key : ''}${d.timeSig ? ', ' + d.timeSig : ''} (${d.source})`, true);
+      }).catch(e => settle(l, 'Tempo: ' + e.message + (/404/.test(e.message) ? ' (not listed)' : ''), false)));
+    }
+    if ($('fUg').value.trim() && !$('fSheet').value.trim()) jobs.push(importUG(false));
+    else if (!$('fSheet').value.trim()) jobs.push(findUG(title, artist));
+    await Promise.all(jobs);
+  } finally { $('autoBtn').disabled = false; }
+}
+// find the song's Ultimate Guitar chords page with a web search API, then import the best one
+async function findUG(title, artist){
+  const l = log('Chords: searching the web for an Ultimate Guitar tab…');
+  try {
+    const d = await api(`lookup/ugsearch?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`);
+    const best = d.results.find(r => r.kind === 'chords') || d.results[0];
+    if (!best || best.score < 4){ /* 4+ means the song title matched */ settle(l, `Chords: ${d.engine} found no Ultimate Guitar chords for this song. Use "Search Ultimate Guitar" or paste a sheet.`, false); return; }
+    settle(l, `Chords: found ${best.url.replace('https://tabs.ultimate-guitar.com/tab/', '')} via ${d.engine}`, true);
+    $('fUg').value = best.url;
+    await importUG(false, true);
+  } catch (e){
+    settle(l, /no search API key/.test(e.message)
+      ? 'Chords: to find tabs automatically, add a web search key under "⚙ API keys" (top of the page). Or use "Search Ultimate Guitar" and paste a link.'
+      : 'Chords: web search failed (' + e.message + ').', false);
+  }
+}
+async function importUG(ask, pickBest){
+  const url = $('fUg').value.trim(); if (!url) return;
+  const l = log('Chords: reading the Ultimate Guitar page…');
+  try {
+    const d = await api('lookup/ug?url=' + encodeURIComponent(url));
+    if (ask !== false && $('fSheet').value.trim() && $('fSheet').value.trim() !== d.sheet.trim() && !confirm('Replace the current chord sheet with this version?')){ settle(l, 'Chords: kept your current sheet.', false); return; }
+    $('fSheet').value = d.sheet;
+    $('fCapo').value = d.capo || 0;
+    setIfEmpty('fTitle', d.title); setIfEmpty('fArtist', d.artist);
+    if (!+$('fBpm').value && d.strumBpm) $('fBpm').value = d.strumBpm;
+    extra.shapes = Object.assign({}, d.shapes || {}); extra.tuning = d.tuning || extra.tuning;
+    if (!extra.art && d.art){ extra.art = d.art; showArt(); }
+    const voicings = Object.keys(voicingsFromSheet(d.sheet));
+    settle(l, `Chords: ${d.type || 'tab'} v${d.version || 1} (rating ${d.rating}, ${d.votes} votes), capo ${d.capo || 0}, ${Object.keys(d.shapes || {}).length} chord shapes` +
+      (voicings.length ? `, plus voicing notes for ${voicings.join(', ')}` : '') + (d.tuning && d.tuning !== 'E A D G B E' ? `. Tuning: ${d.tuning}` : ''), true);
+    $('ugVersions').innerHTML = (d.versions || []).length > 1 ? '<span class="hint">Other versions:</span>' + d.versions.map(v =>
+      `<button type="button" data-url="${esc(v.url)}" class="${v.url === url ? 'on' : ''}">${esc(v.type)} v${v.version} · ${v.rating}★ (${v.votes})</button>`).join('') : '';
+    updateSheetInfo();
+    if (pickBest){
+      const chords = (d.versions || []).filter(v => /chords/i.test(v.type || '') && v.url);
+      const top = chords.sort((a, b) => (b.votes || 0)*(b.rating || 0) - (a.votes || 0)*(a.rating || 0))[0];
+      if (top && top.url !== url && (top.votes || 0)*(top.rating || 0) > (d.votes || 0)*(d.rating || 0)){
+        log(`Chords: switching to the most-voted version (v${top.version}, ${top.votes} votes)`, 'run');
+        $('fUg').value = top.url; await importUG(false, false);
+      }
+    }
+  } catch (e){ settle(l, 'Chords: ' + e.message, false); }
+}
+$('autoBtn').onclick = autoFill;
+$('spMatches').onclick = async e => {
+  const b = e.target.closest('button[data-sp]'); if (!b) return;
+  $('spMatches').innerHTML = '';
+  const l = log('Spotify: switching track…');
+  try { const d = await api('lookup/spotify?url=' + encodeURIComponent(b.dataset.sp)); applySpotify(d); $('fTitle').value = d.title; $('fArtist').value = d.artist;
+        settle(l, `Spotify: ${d.title} · ${d.artist}${d.year ? ' · ' + d.year : ''}`, true); }
+  catch (err){ settle(l, 'Spotify: ' + err.message, false); }
+};
+$('ugImport').onclick = () => importUG(true);
+$('ugVersions').onclick = e => { const b = e.target.closest('button[data-url]'); if (b){ $('fUg').value = b.dataset.url; importUG(true); } };
+$('ugSearch').onclick = e => {
+  e.preventDefault();
+  const q = [$('fArtist').value.trim(), $('fTitle').value.trim()].filter(Boolean).join(' ');
+  window.open('https://www.ultimate-guitar.com/search.php?search_type=title&value=' + encodeURIComponent(q || ''), '_blank', 'noopener');
+};
+// paste a Spotify link into a new song: fill everything straight away
+$('fSpotify').addEventListener('change', () => { if (!editing && $('fSpotify').value.trim()) autoFill(); });
+$('fUg').addEventListener('change', () => { if ($('fUg').value.trim()) importUG(true); });
+
+/* ---------- search key settings ---------- */
+let keys = {};
+async function keyState(){
+  try { keys = await api('config'); } catch (e){ keys = {}; }
+  const mark = on => on ? '✓ set' : '(not set)';
+  $('ksSpotify').textContent = mark(keys.spotify); $('ksBpm').textContent = mark(keys.getsongbpm);
+  $('ksSearch').textContent = keys.brave ? '✓ Brave set' : keys.google ? '✓ Google set' : '(not set)';
+  $('credits').style.display = keys.getsongbpm ? '' : 'none';
+  return keys;
+}
+keyState();
+$('keyBtn').onclick = async () => { ['kBrave','kGoogle','kCx','kSpId','kSpSecret','kBpm'].forEach(id => $(id).value = ''); await keyState(); $('keys').showModal(); };
+$('keyClose').onclick = $('keyCancel').onclick = () => $('keys').close();
+$('keyForm').onsubmit = async e => {
+  e.preventDefault();
+  const body = {};
+  if ($('kBrave').value.trim()) body.brave_api_key = $('kBrave').value.trim();
+  if ($('kGoogle').value.trim()) body.google_api_key = $('kGoogle').value.trim();
+  if ($('kCx').value.trim()) body.google_cx = $('kCx').value.trim();
+  if ($('kSpId').value.trim()) body.spotify_client_id = $('kSpId').value.trim();
+  if ($('kSpSecret').value.trim()) body.spotify_client_secret = $('kSpSecret').value.trim();
+  if ($('kBpm').value.trim()) body.getsongbpm_api_key = $('kBpm').value.trim();
+  try { await api('config', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)}); await keyState(); $('keys').close(); }
+  catch (err){ $('keyState').textContent = 'Save failed: ' + err.message; }
+};
+$('keyClear').onclick = async () => {
+  if (!confirm('Remove all saved API keys?')) return;
+  await api('config', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({brave_api_key:'', google_api_key:'', google_cx:'', spotify_client_id:'', spotify_client_secret:'', getsongbpm_api_key:''})});
+  keyState();
+};
+
+/* ---------- add / edit ---------- */
+const setStatus = t => { $('status').textContent = t || ''; };
+async function openEditor(id){
+  editing = id || null; setStatus(''); $('lrcResults').innerHTML = ''; $('fAudio').value = ''; $('fSheetFile').value = '';
+  let s = {};
+  if (id){ try { s = await api('songs/' + encodeURIComponent(id)); } catch (e){ alert('Couldn\'t open that song: ' + e.message); return; } }
+  $('edTitle').textContent = id ? 'Edit song' : 'Add song';
+  $('fTitle').value = s.title || ''; $('fArtist').value = s.artist || ''; $('fCapo').value = s.capo ?? 0;
+  $('fBpm').value = s.bpm || ''; $('fSpotify').value = s.spotify || ''; $('fLrc').value = s.lrclib || '';
+  $('fNotes').value = s.notes || ''; $('fSheet').value = s.sheet || ''; $('fUg').value = s.ug || '';
+  $('fKey').value = s.key || ''; $('fTs').value = s.timeSig || ''; $('spMatches').innerHTML = '';
+  extra = {art: s.art, album: s.album, year: s.year, duration: s.duration, shapes: s.shapes, tuning: s.tuning};
+  $('fillLog').innerHTML = ''; $('ugVersions').innerHTML = ''; showArt();
+  $('audioInfo').innerHTML = s.audio ? `Uploaded: <b>${esc(s.audioName || s.audio)}</b>. Choose a file to replace it, or <a href="#" id="rmAudio">remove it</a>.` : AUDIO_HINT;
+  $('edDelete').style.display = id ? '' : 'none';
+  $('edSave').textContent = id ? 'Save' : 'Add song';
+  updateSheetInfo();
+  $('editor').showModal();
+  $('fTitle').focus();
+}
+$('audioInfo').onclick = async e => {
+  if (e.target.id !== 'rmAudio') return; e.preventDefault();
+  if (!editing || !confirm('Remove the uploaded audio file?')) return;
+  try { await api('songs/' + encodeURIComponent(editing) + '/audio', {method:'DELETE'}); $('audioInfo').textContent = 'Audio removed. ' + AUDIO_HINT; load(); }
+  catch (err){ setStatus('Couldn\'t remove the audio: ' + err.message); }
+};
+const closeEditor = () => { $('editor').close(); if (location.search) history.replaceState(null, '', './'); };
+$('edClose').onclick = closeEditor; $('edCancel').onclick = closeEditor;
+$('addBtn').onclick = () => openEditor(null);
+
+$('edForm').onsubmit = async e => {
+  e.preventDefault();
+  const body = {
+    title: $('fTitle').value.trim(), artist: $('fArtist').value.trim(),
+    capo: Math.max(0, Math.min(12, +$('fCapo').value || 0)), bpm: +$('fBpm').value || 0,
+    spotify: $('fSpotify').value.trim(), lrclib: $('fLrc').value.trim(),
+    key: $('fKey').value.trim(), timeSig: $('fTs').value.trim(),
+    notes: $('fNotes').value.trim(), sheet: $('fSheet').value.replace(/\r/g, ''), ug: $('fUg').value.trim(),
+    art: extra.art || '', album: extra.album || '', year: extra.year || null, duration: extra.duration || null,
+    tuning: extra.tuning || '', shapes: Object.assign({}, extra.shapes || {}, voicingsFromSheet($('fSheet').value))
+  };
+  if (!body.title){ setStatus('A title is required.'); return; }
+  if (!sheetInfo(body.sheet).chords && !confirm('No chords were found in the sheet. Save anyway?')) return;
+  $('edSave').disabled = true;
+  try {
+    const isNew = !editing;
+    let id = editing;
+    if (id) await api('songs/' + encodeURIComponent(id), {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    else id = (await api('songs', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})).id;
+    const f = $('fAudio').files[0];
+    if (f){
+      setStatus(`Uploading ${f.name}…`);
+      await api('songs/' + encodeURIComponent(id) + '/audio', {method:'PUT', headers:{'X-Filename': encodeURIComponent(f.name), 'Content-Type': f.type || 'application/octet-stream'}, body: f});
+    }
+    closeEditor();
+    if (isNew){ location.href = 'player.html?song=' + encodeURIComponent(id); return; }
+    await load();
+  } catch (err){ setStatus('Save failed: ' + err.message); }
+  $('edSave').disabled = false;
+};
+$('edDelete').onclick = async () => {
+  if (!editing) return;
+  const s = songs.find(x => x.id === editing);
+  if (!confirm(`Delete "${s ? s.title : editing}" along with its timings and uploaded audio? This can't be undone.`)) return;
+  try { await api('songs/' + encodeURIComponent(editing), {method:'DELETE'}); closeEditor(); load(); }
+  catch (err){ setStatus('Delete failed: ' + err.message); }
+};
+
+load().then(() => { const id = new URLSearchParams(location.search).get('edit'); if (id) openEditor(id); });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# API keys (Spotify, GetSongBPM, Brave/Google search)
+config.json
+
+# Your song library: chord sheets, lyrics timings, uploaded audio, saved analyses
+songs/
+
+__pycache__/
+*.tmp

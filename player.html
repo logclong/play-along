@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Along</title>
+<style>
+:root{--bg:#121214;--panel:#1a1a1e;--line:#2b2b31;--text:#e9e7e3;--dim:#8d8c93;--accent:#f2b84b;--rec:#ef5b5b;--ok:#5ec2a5}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+.back{color:var(--dim);text-decoration:none;font-size:13px}.back:hover{color:var(--text)}
+button{background:#26262c;border:1px solid #34343b;border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{background:#303037}
+button.on{background:var(--accent);color:#141414;border-color:var(--accent)}
+button.rec.on{background:var(--rec);border-color:var(--rec);color:#fff}
+input[type=text]{background:#101013;border:1px solid #34343b;border-radius:8px;padding:6px 9px;min-width:0;flex:1}
+.app{display:grid;grid-template-columns:350px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:17px;margin:0;letter-spacing:.01em}
+h1 small{color:var(--dim);font-weight:400;font-size:13px;margin-left:6px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lbl{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+#embedWrap{border-radius:12px;overflow:hidden;min-height:80px;background:#101013;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;text-align:center}
+#embedWrap iframe{display:block}
+.warn{background:#3a2a12;border:1px solid #6b4c1a;color:#f5d08a;border-radius:8px;padding:8px 10px;font-size:13px;display:none}
+.time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;margin-left:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#141417;border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:center}
+.card .nm{font-size:30px;font-weight:800;color:var(--accent);line-height:1.1;margin:2px 0 4px}
+.card.next .nm{color:var(--text);font-size:22px}
+.dg{width:100%;max-width:120px;height:auto;color:var(--text)}
+.prog{height:6px;background:#26262c;border-radius:3px;overflow:hidden}
+#progFill{height:100%;width:0;background:var(--accent)}
+#tapBtn{display:none;width:100%;padding:14px;font-size:18px;font-weight:700;background:var(--rec);border-color:var(--rec);color:#fff}
+.hint{font-size:12.5px;color:var(--dim)}
+.hint kbd{background:#26262c;border:1px solid #3a3a42;border-radius:4px;padding:0 4px;font-size:11.5px;color:var(--text)}
+input[type=range]{flex:1;accent-color:var(--accent)}
+main{padding:22px 34px 60vh;max-width:900px}
+.sec{margin:0 0 26px}
+.sec h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 8px;display:flex;align-items:center;gap:10px}
+.sec h2 small{text-transform:none;letter-spacing:0;font-weight:400;font-style:italic}
+.sec h2 button{font-size:11px;padding:2px 8px;text-transform:none;letter-spacing:0}
+.line{display:flex;flex-wrap:wrap;align-items:flex-end;margin:0 0 6px;padding:2px 6px;border-radius:8px}
+.line.cur{background:rgba(242,184,75,.08)}
+.seg{display:inline-flex;flex-direction:column}
+.ch{color:var(--accent);font-weight:700;padding:0 .45em 0 .1em;min-height:1.45em;cursor:pointer;border-radius:5px;white-space:nowrap;align-self:flex-start;transition:background .08s}
+.ch.empty{cursor:default}
+.ch:not(.empty):hover{background:#2e2a20}
+.ch.untimed{text-decoration:underline dotted #6b5a33;text-underline-offset:4px}
+.ch.now{background:var(--accent);color:#141414}
+.ch.pinned{box-shadow:inset 0 -2px 0 var(--ok)}
+.ch.lowconf{box-shadow:inset 0 -3px 0 var(--rec)}
+#autoBtn,#micBtn{width:100%}
+#micBtn.on{background:var(--rec);border-color:var(--rec);color:#fff}
+.ch.recnext{outline:2px solid var(--rec);outline-offset:1px}
+.ly{white-space:pre-wrap;font-size:18px;min-height:1.45em}
+.bars{display:flex;flex-wrap:wrap;border-left:2px solid #44444c;margin:0 0 6px}
+.bars .cell{border-right:2px solid #44444c;padding:4px 14px 4px 10px;min-width:78px}
+.bars .ch{font-size:18px}
+@media (max-width:820px){.app{grid-template-columns:1fr}aside{position:sticky;height:auto;max-height:55vh;z-index:3;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px 14px 60vh}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="row" style="justify-content:space-between"><a href="./" class="back">← All songs</a><a id="editLink" class="back" href="./">Edit song</a></div>
+  <h1><span id="songTitle">Loading…</span> <small id="songSub"></small></h1>
+  <div class="hint" id="songNotes"></div>
+
+  <div>
+    <div class="lbl">Spotify track link</div>
+    <div class="row">
+      <input type="text" id="uriIn" placeholder="https://open.spotify.com/track/…">
+      <button id="loadBtn">Load</button>
+    </div>
+  </div>
+  <div id="embedWrap">Paste a Spotify track link above</div>
+  <div class="warn" id="previewWarn">Spotify is only playing the 30-second preview. Log in at open.spotify.com in this browser, then reload this page to get the full track.</div>
+  <div class="row hint" id="savedAudioRow" style="display:none">Uploaded audio: <span id="savedAudioName"></span> <button id="useAudioBtn">Play it</button></div>
+  <div class="row hint">or use an audio file: <input type="file" id="fileIn" accept="audio/*" style="max-width:190px"></div>
+  <audio id="audio" preload="auto"></audio>
+
+  <div class="row">
+    <button id="playBtn" title="Space">▶ Play</button>
+    <button id="backBtn" title="←">−5s</button>
+    <button id="fwdBtn" title="→">+5s</button>
+    <span class="time" id="timeOut">0:00</span>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="lbl">Now</div><div class="nm" id="nowName">–</div><div id="nowDg"></div></div>
+    <div class="card next"><div class="lbl">Next</div><div class="nm" id="nextName">–</div><div id="nextDg"></div></div>
+  </div>
+  <div class="prog"><div id="progFill"></div></div>
+
+  <button id="tapBtn">TAP (Space)</button>
+
+  <div class="row">
+    <button id="recBtn" class="rec" title="R">● Record timings</button>
+    <button id="clearBtn">Clear</button>
+    <button id="exportBtn">Export</button>
+    <button id="importBtn">Import</button>
+    <input type="file" id="importIn" accept=".json,application/json" hidden>
+  </div>
+  <div>
+    <div class="lbl">Synced lyrics (LRCLIB)</div>
+    <div class="row">
+      <input type="text" id="lrcIn" placeholder="https://lrclib.net/tracks/…">
+      <button id="lrcBtn" title="Times each chord from the word it sits over">Sync from lyrics</button>
+    </div>
+  </div>
+  <button id="autoBtn" title="Needs an audio file of the same recording">⚡ Auto-detect timings from audio file</button>
+  <button id="micBtn" title="Pins chords from the synced lyrics, then plays Spotify out loud and listens to place the rest">🎤 Hybrid: lyrics + listen (mic)</button>
+  <button id="redetBtn" style="display:none;width:100%" title="Runs the detector again on the last analysis, keeping lyric-timed and tapped chords">↻ Re-detect, keeping pinned chords</button>
+  <div class="row hint" title="Chord changes snap to this beat grid. 96 BPM per SongBPM, Tunebat, Musicstax and Songdata. Set 0 to turn off.">
+    Tempo <input type="number" id="bpmIn" min="0" max="300" step="0.5" style="width:70px;background:#101013;border:1px solid #34343b;border-radius:6px;padding:3px 6px"> BPM (beat grid for detection)
+  </div>
+  <div class="hint" id="syncStatus"></div>
+
+  <div>
+    <div class="lbl">Offset <span id="offOut">0.00 s</span></div>
+    <div class="row"><input type="range" id="offIn" min="-1" max="1" step="0.05" value="0"></div>
+  </div>
+  <div id="speedBox" style="display:none">
+    <div class="lbl">Speed <span id="spdOut">100%</span> (audio file only)</div>
+    <div class="row"><input type="range" id="spdIn" min="0.5" max="1" step="0.05" value="1"></div>
+  </div>
+
+  <div class="hint">
+    <b>How to sync:</b> load the track, press <b>Record timings</b>, press play, then hit <kbd>Space</kbd> on every chord change, including each bar of the intro. <kbd>Backspace</kbd> undoes the last tap. <kbd>Esc</kbd> stops. Click any chord to start recording from it.<br><br>
+    <b>Playing:</b> <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>[</kbd><kbd>]</kbd> nudge offset · click a chord to jump there · <b>loop</b> on a section repeats it.
+  </div>
+</aside>
+
+<main id="sheet"></main>
+</div>
+
+<script src="lyrics.js"></script>
+<script type="module">
+// ---------- load the song from the local server ----------
+const SONG_ID = new URLSearchParams(location.search).get('song');
+if (!SONG_ID){ location.replace('./'); throw new Error('no song'); }
+const songRes = await fetch('api/songs/' + encodeURIComponent(SONG_ID));
+if (!songRes.ok){ document.body.innerHTML = '<p style="padding:30px">Song not found. <a href="./">Back to all songs</a></p>'; throw new Error('song not found'); }
+const SONG_DATA = await songRes.json();
+const SONG = SONG_DATA.sheet || '';
+const CAPO_N = +SONG_DATA.capo || 0;
+document.title = (SONG_DATA.title || 'Song') + ' – Play Along';
+document.getElementById('songTitle').textContent = SONG_DATA.title || 'Untitled';
+document.getElementById('songSub').textContent = [SONG_DATA.artist, CAPO_N ? 'Capo ' + CAPO_N : 'No capo', SONG_DATA.key ? 'Key ' + SONG_DATA.key : '', SONG_DATA.timeSig && SONG_DATA.timeSig !== '4/4' ? SONG_DATA.timeSig : ''].filter(Boolean).join(' · ');
+document.getElementById('songNotes').textContent = SONG_DATA.notes || '';
+document.getElementById('editLink').href = './?edit=' + encodeURIComponent(SONG_ID);
+
+// Fret numbers relative to the capo, low E -> high E. Common shapes, plus any the song defines.
+const X = 'x';
+const SHAPE_LIB = {
+  'C':[X,3,2,0,1,0], 'C7':[X,3,2,3,1,0], 'Cmaj7':[X,3,2,0,0,0], 'Cadd9':[X,3,2,0,3,0], 'Cm':[X,3,5,5,4,3], 'C#m':[X,4,6,6,5,4], 'C#':[X,4,6,6,6,4],
+  'D':[X,X,0,2,3,2], 'Dm':[X,X,0,2,3,1], 'D7':[X,X,0,2,1,2], 'Dmaj7':[X,X,0,2,2,2], 'Dm7':[X,X,0,2,1,1], 'Dsus2':[X,X,0,2,3,0], 'Dsus4':[X,X,0,2,3,3], 'D/F#':[2,X,0,2,3,2],
+  'E':[0,2,2,1,0,0], 'Em':[0,2,2,0,0,0], 'E7':[0,2,0,1,0,0], 'Emaj7':[0,2,1,1,0,0], 'Em7':[0,2,2,0,3,0], 'Esus4':[0,2,2,2,0,0], 'Eb':[X,6,8,8,8,6],
+  'F':[1,3,3,2,1,1], 'Fm':[1,3,3,1,1,1], 'Fmaj7':[X,X,3,2,1,0], 'F7':[1,3,1,2,1,1], 'F#':[2,4,4,3,2,2], 'F#m':[2,4,4,2,2,2], 'F#7':[2,4,2,3,2,2], 'F#m7':[2,4,2,2,2,2],
+  'G':[3,2,0,0,0,3], 'G7':[3,2,0,0,0,1], 'Gmaj7':[3,2,0,0,0,2], 'Gm':[3,5,5,3,3,3], 'G/B':[X,2,0,0,0,3], 'G#':[4,6,6,5,4,4], 'G#m':[4,6,6,4,4,4], 'Ab':[4,6,6,5,4,4],
+  'A':[X,0,2,2,2,0], 'Am':[X,0,2,2,1,0], 'A7':[X,0,2,0,2,0], 'Amaj7':[X,0,2,1,2,0], 'Am7':[X,0,2,0,1,0], 'Asus2':[X,0,2,2,0,0], 'Asus4':[X,0,2,2,3,0],
+  'Bb':[X,1,3,3,3,1], 'Bbm':[X,1,3,3,2,1], 'B':[X,2,4,4,4,2], 'Bm':[X,2,4,4,3,2], 'B7':[X,2,1,2,0,2], 'Bm7':[X,2,0,2,0,2]
+};
+const SHAPES = Object.assign({}, SHAPE_LIB, SONG_DATA.shapes || {});
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => { s = Math.max(0, s||0); return Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0'); };
+
+/* ---------- parse ---------- */
+const CHORD = /^[A-G][#b]?(?:maj|min|m|dim|aug|sus|add|M|\+|o|ø)?(?:[0-9]+)?(?:(?:sus|add|maj|b|#)[0-9]+)*(?:\/[A-G][#b]?)?\*?$/;
+const SKIP_TOKEN = /^(\||\|\||%|-|\/|\(?x\d+\)?|N\.?C\.?)$/i;
+function isChordLine(s){
+  const t = s.trim().split(/\s+/).filter(x => x && !SKIP_TOKEN.test(x));
+  return t.length > 0 && t.every(x => CHORD.test(x));
+}
+function parse(text){
+  const lines = text.replace(/\r/g,'').split('\n');
+  const sections = [], events = [];
+  let sec = null;
+  for (let i = 0; i < lines.length; i++){
+    const raw = lines[i];
+    if (!raw.trim()) continue;
+    const h = raw.match(/^\s*\[(.+?)\]\s*(.*)$/);
+    if (h){ sec = {name:h[1], note:h[2].replace(/^\(|\)$/g,''), rows:[], first:events.length}; sections.push(sec); continue; }
+    if (!sec){ sec = {name:'', note:'', rows:[], first:events.length}; sections.push(sec); }
+    if (isChordLine(raw)){
+      const bars = raw.includes('|');
+      const chords = []; const re = /\S+/g; let m;
+      while ((m = re.exec(raw))){ if (!SKIP_TOKEN.test(m[0])) chords.push({name:m[0], col:m.index}); }
+      let lyric = null; const nx = lines[i+1];
+      if (!bars && nx !== undefined && nx.trim() && !isChordLine(nx) && !/^\s*\[/.test(nx)){ lyric = nx; i++; }
+      chords.forEach(c => { c.idx = events.length; events.push({name:c.name, sec:sections.length-1}); });
+      sec.rows.push({bars, chords, lyric});
+    } else sec.rows.push({bars:false, chords:[], lyric:raw});
+  }
+  sections.forEach((s,k) => s.end = k+1 < sections.length ? sections[k+1].first : events.length);
+  return {sections, events};
+}
+const {sections, events} = parse(SONG);
+// chords written as bar cells (| Dmaj7 | Emaj7 |): one bar each
+const BAR_CELL = events.map(() => false);
+sections.forEach(sc => sc.rows.forEach(r => { if (r.bars) r.chords.forEach(c => BAR_CELL[c.idx] = true); }));
+
+/* ---------- chord diagrams ---------- */
+function diagram(name){
+  const f = SHAPES[name]; if (!f) return '';
+  const nums = f.filter(x => typeof x === 'number' && x > 0);
+  const max = Math.max(0, ...nums), min = Math.min(...nums);
+  const base = max > 4 ? min : 1;
+  const x0 = 16, dx = 14, y0 = 26, dy = 20, nf = 4;
+  let s = `<svg class="dg" viewBox="0 0 118 ${y0+nf*dy+6}">`;
+  if (base === 1) s += `<rect x="${x0}" y="${y0-3}" width="${dx*5}" height="3.5" fill="currentColor"/>`;
+  else s += `<text x="${x0+dx*5+6}" y="${y0+dy/2+4}" font-size="11" fill="currentColor">${base}fr</text>`;
+  for (let i = 0; i <= nf; i++) s += `<line x1="${x0}" x2="${x0+dx*5}" y1="${y0+i*dy}" y2="${y0+i*dy}" stroke="#666" stroke-width="1"/>`;
+  for (let k = 0; k < 6; k++) s += `<line x1="${x0+k*dx}" x2="${x0+k*dx}" y1="${y0}" y2="${y0+nf*dy}" stroke="#777" stroke-width="1"/>`;
+  if (f[0] === f[5] && f[0] === min && min > 0)
+    s += `<rect x="${x0-5}" y="${y0+(min-base+.5)*dy-5}" width="${dx*5+10}" height="10" rx="5" fill="#f2b84b"/>`;
+  f.forEach((v,k) => {
+    const x = x0 + k*dx;
+    if (v === 'x') s += `<text x="${x}" y="${y0-9}" font-size="11" text-anchor="middle" fill="#999">×</text>`;
+    else if (v === 0) s += `<circle cx="${x}" cy="${y0-12}" r="3.6" fill="none" stroke="#bbb" stroke-width="1.3"/>`;
+    else s += `<circle cx="${x}" cy="${y0+(v-base+.5)*dy}" r="5.6" fill="#f2b84b"/>`;
+  });
+  return s + '</svg>';
+}
+
+/* ---------- render ---------- */
+function chordSpan(c){ return `<span class="ch" data-i="${c.idx}">${esc(c.name)}</span>`; }
+function seg(c, text){
+  return `<span class="seg">${c ? chordSpan(c) : '<span class="ch empty"></span>'}<span class="ly">${esc(text)}</span></span>`;
+}
+function render(){
+  $('sheet').innerHTML = sections.map((s,k) => {
+    const rows = s.rows.map(r => {
+      if (r.bars) return `<div class="bars line">${r.chords.map(c => `<span class="cell">${chordSpan(c)}</span>`).join('')}</div>`;
+      if (!r.chords.length) return `<div class="line"><span class="ly">${esc(r.lyric)}</span></div>`;
+      const L = r.lyric || ''; let h = '';
+      if (r.chords[0].col > 0 && L) h += seg(null, L.slice(0, r.chords[0].col));
+      r.chords.forEach((c,j) => { const end = j+1 < r.chords.length ? r.chords[j+1].col : undefined; h += seg(c, L.slice(c.col, end)); });
+      return `<div class="line">${h}</div>`;
+    }).join('');
+    const loopBtn = s.end > s.first ? `<button class="loop" data-s="${k}">loop</button>` : '';
+    return `<section class="sec"><h2>${esc(s.name)}${s.note ? ` <small>${esc(s.note)}</small>` : ''}${loopBtn}</h2>${rows}</section>`;
+  }).join('');
+}
+render();
+const spans = [...document.querySelectorAll('.ch[data-i]')];
+
+/* ---------- state ---------- */
+const E0 = () => Array(events.length).fill(false);
+let state = {uri: SONG_DATA.spotify || '', bpm: +SONG_DATA.bpm || 0, lrc: SONG_DATA.lrclib || '', times: Array(events.length).fill(null), offset: 0, anchor: E0(), manual: E0()};
+function loadState(s){
+  if (!s) return false;
+  if (s.uri) state.uri = s.uri; state.offset = +s.offset || 0;
+  if (Array.isArray(s.times) && s.times.length === events.length) state.times = s.times;
+  if (Array.isArray(s.anchor) && s.anchor.length === events.length) state.anchor = s.anchor;
+  if (Array.isArray(s.manual) && s.manual.length === events.length) state.manual = s.manual;
+  if (s.lrc) state.lrc = s.lrc; if (s.bpm != null) state.bpm = s.bpm;
+  if (Array.isArray(s.lyricTimes) && s.lyricTimes.length === events.length){ state.lyricTimes = s.lyricTimes; state.lineStart = s.lineStart; }
+  return true;
+}
+loadState(SONG_DATA.state);
+// one-time move of timings saved by the earlier single-song version of this page
+let migratedFeatures = null;
+if (!SONG_DATA.state && SONG_ID === 'out-of-tune'){
+  try { if (loadState(JSON.parse(localStorage.getItem('playalong-v1') || 'null'))) migratedFeatures = localStorage.getItem('playalong-features'); } catch (e) {}
+}
+let saveTimer = null;
+const save = () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => fetch('api/songs/' + encodeURIComponent(SONG_ID), {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({state})})
+    .catch(() => { $('syncStatus').textContent = 'Couldn\'t save to the local server. Is it still running?'; }), 400);
+};
+window.addEventListener('beforeunload', () => { if (saveTimer){ clearTimeout(saveTimer); navigator.sendBeacon && fetch('api/songs/' + encodeURIComponent(SONG_ID), {method:'PUT', keepalive:true, headers:{'Content-Type':'application/json'}, body: JSON.stringify({state})}); } });
+if (!SONG_DATA.state && state.times.some(t => t != null)) save();
+
+/* ---------- player ---------- */
+const audio = $('audio');
+let IFrameAPI = null, sp = null, pendingUri = null;
+const player = {
+  kind:'none', pos:0, at:0, paused:true, dur:0,
+  time(){ if (this.kind === 'audio') return audio.currentTime;
+          return this.paused ? this.pos : this.pos + (performance.now() - this.at)/1000; },
+  playing(){ return this.kind === 'audio' ? !audio.paused : !this.paused; },
+  duration(){ return this.kind === 'audio' ? (audio.duration || 0) : this.dur; },
+  toggle(){ if (this.kind === 'audio') audio.paused ? audio.play() : audio.pause(); else if (sp) sp.togglePlay(); },
+  seek(s){ s = Math.max(0, s);
+    if (this.kind === 'audio') audio.currentTime = s;
+    else if (sp){ sp.seek(s); this.pos = s; this.at = performance.now(); } }
+};
+
+function toUri(s){
+  s = s.trim();
+  let m = s.match(/spotify:track:([A-Za-z0-9]+)/); if (m) return 'spotify:track:' + m[1];
+  m = s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]+)/); if (m) return 'spotify:track:' + m[1];
+  return null;
+}
+function useSpotify(){
+  player.kind = 'spotify'; audio.pause(); $('speedBox').style.display = 'none';
+}
+function loadSpotify(uri){
+  if (!IFrameAPI){ pendingUri = uri; $('embedWrap').textContent = 'Loading Spotify…'; return; }
+  useSpotify();
+  if (sp){ sp.loadUri(uri); return; }
+  $('embedWrap').innerHTML = '<div id="embed"></div>';
+  IFrameAPI.createController($('embed'), {uri, width:'100%', height:80}, c => {
+    sp = c;
+    c.addListener('playback_update', e => {
+      const d = e.data;
+      player.pos = d.position/1000; player.at = performance.now();
+      player.paused = d.isPaused || d.isBuffering; player.dur = d.duration/1000;
+      $('previewWarn').style.display = (player.dur > 25 && player.dur < 35) ? 'block' : 'none';
+    });
+  });
+}
+window.onSpotifyIframeApiReady = API => { IFrameAPI = API; if (pendingUri){ const u = pendingUri; pendingUri = null; loadSpotify(u); } };
+
+$('loadBtn').onclick = () => {
+  const uri = toUri($('uriIn').value);
+  if (!uri){ alert('That doesn\'t look like a Spotify track link.'); return; }
+  state.uri = uri; save(); loadSpotify(uri);
+  fetch('api/songs/' + encodeURIComponent(SONG_ID), {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({spotify: $('uriIn').value.trim()})}).catch(() => {});
+};
+$('uriIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('loadBtn').click(); });
+$('fileIn').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  audio.src = URL.createObjectURL(f); player.kind = 'audio';
+  if (sp && !player.paused) sp.togglePlay();
+  $('speedBox').style.display = '';
+};
+if (SONG_DATA.audio){
+  $('savedAudioRow').style.display = '';
+  $('savedAudioName').textContent = SONG_DATA.audioName || SONG_DATA.audio;
+  $('useAudioBtn').onclick = () => {
+    audio.src = 'songs/' + encodeURIComponent(SONG_DATA.audio); player.kind = 'audio';
+    if (sp && !player.paused) sp.togglePlay();
+    $('speedBox').style.display = '';
+    $('syncStatus').textContent = 'Playing the uploaded audio file. Press Play.';
+  };
+  if (!SONG_DATA.spotify && !state.uri) setTimeout(() => $('useAudioBtn').click(), 0);   // no Spotify: use the audio
+}
+$('spdIn').oninput = e => { audio.playbackRate = +e.target.value; $('spdOut').textContent = Math.round(e.target.value*100) + '%'; };
+
+/* ---------- transport ---------- */
+$('playBtn').onclick = () => player.toggle();
+$('backBtn').onclick = () => player.seek(player.time() - 5);
+$('fwdBtn').onclick = () => player.seek(player.time() + 5);
+const setOffset = v => { state.offset = Math.round(Math.max(-1, Math.min(1, v))*100)/100; $('offIn').value = state.offset; $('offOut').textContent = state.offset.toFixed(2) + ' s'; save(); };
+$('offIn').oninput = e => setOffset(+e.target.value);
+setOffset(state.offset);
+
+/* ---------- recording ---------- */
+let recording = false, recIdx = 0, selected = null;
+function firstUntimed(){ const i = state.times.findIndex(t => t == null); return i < 0 ? 0 : i; }
+function markRec(){
+  spans.forEach(s => s.classList.remove('recnext'));
+  if (recording && spans[recIdx]){ spans[recIdx].classList.add('recnext'); spans[recIdx].scrollIntoView({block:'center', behavior:'smooth'}); }
+  spans.forEach((s,i) => s.classList.toggle('untimed', state.times[i] == null));
+  spans.forEach((s,i) => s.classList.toggle('pinned', !!(state.anchor[i] || state.manual[i]) && state.times[i] != null));
+  const n = state.times.filter(t => t != null).length;
+  $('syncStatus').textContent = recording
+    ? `Recording: tap on "${events[recIdx]?.name ?? '—'}" (chord ${recIdx+1} of ${events.length})`
+    : `${n} of ${events.length} chord changes timed` + (n ? '' : '. Press Record timings to sync.');
+}
+function setRecording(on){
+  recording = on;
+  if (on){ recIdx = selected ?? firstUntimed(); selected = null; }
+  $('recBtn').classList.toggle('on', on);
+  $('tapBtn').style.display = on ? 'block' : 'none';
+  markRec();
+}
+function tap(){
+  if (!recording) return;
+  if (recIdx >= events.length){ setRecording(false); return; }
+  state.times[recIdx] = Math.round(player.time()*1000)/1000; state.manual[recIdx] = true; save();
+  recIdx++;
+  if (recIdx >= events.length){ setRecording(false); return; }
+  markRec();
+}
+function undo(){ if (recording && recIdx > 0){ recIdx--; state.times[recIdx] = null; state.manual[recIdx] = false; save(); markRec(); } }
+$('recBtn').onclick = () => setRecording(!recording);
+$('tapBtn').onclick = tap;
+$('clearBtn').onclick = () => { if (confirm('Clear all chord timings?')){ state.times = Array(events.length).fill(null); state.anchor = Array(events.length).fill(false); state.manual = Array(events.length).fill(false); state.lyricTimes = null; state.lineStart = null; save(); selected = null; setRecording(false); showConf(null); } };
+$('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], {type:'application/json'}));
+  a.download = 'play-along-timings.json'; a.click();
+};
+$('importBtn').onclick = () => $('importIn').click();
+$('importIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const s = JSON.parse(await f.text());
+    if (!Array.isArray(s.times) || s.times.length !== events.length) throw new Error('timings don\'t match this chord sheet');
+    state.times = s.times; if (s.uri){ state.uri = s.uri; } setOffset(+s.offset || 0);
+    state.anchor = Array.isArray(s.anchor) && s.anchor.length === events.length ? s.anchor : Array(events.length).fill(false);
+    state.manual = Array.isArray(s.manual) && s.manual.length === events.length ? s.manual : Array(events.length).fill(false);
+    save(); markRec();
+    if (state.uri){ $('uriIn').value = state.uri; loadSpotify(state.uri); }
+{ const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true; document.body.appendChild(sc); }
+  } catch(err){ alert('Import failed: ' + err.message); }
+};
+
+/* ---------- auto-detect ---------- */
+// Pinned chords (timed from synced lyrics, or tapped by you) are kept exactly; the detector only
+// places the chords between them. The worker keeps the last analysis (note measurements only, no
+// audio) so "Re-detect" can run again after you fix a few chords.
+let busy = false, analyzer = null;
+const isPinned = i => !!(state.anchor[i] || state.manual[i]) && state.times[i] != null;
+function showConf(conf){ spans.forEach((s,i) => s.classList.toggle('lowconf', !!conf && conf[i] < 0.5)); }
+// your taps: hard pins. lyric-timed chords: soft pins, since the band can change chord before the
+// singer comes in (or after a pickup), so the audio decides within a window around the word.
+const SOFT_START = [-3, 1.5], SOFT_MID = [-1, 1];
+function anchorsFor(offset){
+  const a = {};
+  events.forEach((e,i) => {
+    if (state.manual[i] && state.times[i] != null) a[i] = state.times[i] - offset;
+    else if (state.anchor[i]){
+      const c = (state.lyricTimes && state.lyricTimes[i] != null ? state.lyricTimes[i] : state.times[i]);
+      if (c == null) return;
+      const w = state.lineStart && state.lineStart[i] ? SOFT_START : SOFT_MID;
+      a[i] = {t: c - offset, lo: w[0], hi: w[1]};
+    }
+  });
+  return a;
+}
+function priorFor(offset){ return state.lyricTimes ? state.lyricTimes.map(t => t == null ? null : t - offset) : null; }
+const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
+const featuresURL = 'api/songs/' + encodeURIComponent(SONG_ID) + '/features';
+function packFeatures(F, offset, label){
+  return {offset, label, T:F.T, N:F.N, HOP:F.HOP, SR:F.SR, hopSec:F.hopSec, tuningCents:F.tuningCents, chroma:b64(F.chroma), flux:b64(F.flux), rms:b64(F.rms)};
+}
+function saveFeatures(F, offset, label){
+  fetch(featuresURL, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(packFeatures(F, offset, label))}).catch(() => {});
+  SONG_DATA.hasFeatures = true;
+}
+async function loadFeatures(){
+  try {
+    const r = await fetch(featuresURL); if (!r.ok) return null; const o = await r.json();
+    return {offset:o.offset, label:o.label, F:{T:o.T, N:o.N, HOP:o.HOP, SR:o.SR, hopSec:o.hopSec, tuningCents:o.tuningCents,
+      chroma:unb64(o.chroma), flux:unb64(o.flux), rms:unb64(o.rms)}};
+  } catch (e){ return null; }
+}
+if (migratedFeatures){ fetch(featuresURL, {method:'PUT', headers:{'Content-Type':'application/json'}, body: migratedFeatures}).then(() => { SONG_DATA.hasFeatures = true; $('redetBtn').style.display = ''; }).catch(() => {}); }
+function dropAnalyzer(){ if (analyzer){ analyzer.w.terminate(); analyzer = null; } $('redetBtn').style.display = 'none'; }
+if (SONG_DATA.hasFeatures) setTimeout(() => $('redetBtn').style.display = '', 0);
+function runAnalysis(w, msg, offset, label, transfer){
+  const st = $('syncStatus');
+  return new Promise((resolve, reject) => {
+    w.onmessage = e => {
+      const d = e.data;
+      if (d.type === 'progress'){ st.textContent = `${d.stage}… ${Math.round(d.p*100)}%`; return; }
+      d.type === 'error' ? reject(new Error(d.message)) : resolve(d);
+    };
+    w.onerror = e => reject(new Error(e.message || 'worker failed'));
+    msg.anchors = anchorsFor(offset); msg.prior = priorFor(offset); msg.bpm = +state.bpm > 0 ? +state.bpm : null; msg.barCell = BAR_CELL; msg.capo = CAPO_N; msg.beatsPerBar = parseInt(SONG_DATA.timeSig) || 4; msg.names = events.map(e => e.name); msg.shapes = SHAPES;
+    w.postMessage(msg, transfer || []);
+  }).then(d => {
+    if (d.features) saveFeatures(d.features, offset, label);
+    const hard = events.map((e,i) => !!state.manual[i] && state.times[i] != null);
+    const soft = events.map((e,i) => !hard[i] && !!state.anchor[i]);
+    const moved = soft.map((x,i) => x && state.lyricTimes ? Math.abs(d.times[i] + offset - state.lyricTimes[i]) : 0);
+    state.times = d.times.map((t,i) => hard[i] ? state.times[i] : Math.round(Math.max(0, t + offset)*1000)/1000);
+    save(); markRec();
+    const conf = d.conf.map((c,i) => hard[i] ? 1 : c); showConf(conf);
+    const nHard = hard.filter(Boolean).length, nSoft = soft.filter(Boolean).length, low = conf.filter(c => c < 0.5).length;
+    const nMoved = moved.filter(m => m > 0.25).length;
+    st.textContent = `${label}: ` +
+      (nSoft || nHard ? `${nSoft} lyric-timed chords fine-tuned from the audio (${nMoved} moved more than 0.25 s)` + (nHard ? `, ${nHard} of your taps kept exactly` : '') +
+        `, ${events.length - nSoft - nHard} placed from the audio alone` : `${events.length} chord changes detected`) +
+      (d.beats ? ` (on a ${state.bpm} BPM beat grid)` : '') +
+      (d.transpose ? `. The recording sounds ${d.transpose > 0 ? '+' : ''}${d.transpose} semitones from the sheet; the detector compensated` : '') +
+      (low ? `. ${low} low-confidence ones are underlined in red.` : '.');
+    analyzer = {w, offset, label}; $('redetBtn').style.display = '';
+    return d;
+  });
+}
+function confirmDetect(){
+  const nPin = events.filter((e,i) => isPinned(i)).length;
+  if (nPin) return true;                                   // pinned chords are kept, nothing to lose
+  return !state.times.some(t => t != null) || confirm('Replace the current timings with auto-detected ones?');
+}
+$('autoBtn').onclick = async () => {
+  if (busy) return;
+  const f = $('fileIn').files[0];
+  if (!f && !SONG_DATA.audio){ alert('Choose an audio file of the song first (the same recording that\'s on Spotify), or upload one on the song\'s edit page. Or use the mic button, which listens to Spotify.'); return; }
+  if (!confirmDetect()) return;
+  busy = true; setRecording(false); dropAnalyzer();
+  const st = $('syncStatus');
+  try {
+    st.textContent = 'Decoding audio…';
+    const SR = 11025;
+    const bytes = f ? await f.arrayBuffer() : await (await fetch('songs/' + encodeURIComponent(SONG_DATA.audio))).arrayBuffer();
+    const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+    const off = new OfflineAudioContext(1, Math.ceil(buf.duration*SR), SR);
+    const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+    const x = new Float32Array((await off.startRendering()).getChannelData(0));
+    await runAnalysis(new Worker('dsp.js'), {type:'file', x, SR}, 0, 'Audio file', [x.buffer]);
+  } catch (err){ st.textContent = 'Auto-detect failed: ' + err.message; }
+  busy = false;
+};
+$('redetBtn').onclick = async () => {
+  if (busy) return;
+  if (!analyzer){                                           // after a reload: use the saved analysis
+    const saved = await loadFeatures(); if (!saved){ $('syncStatus').textContent = 'No saved analysis for this song yet.'; return; }
+    const w = new Worker('dsp.js'); w.postMessage({type:'load', F: saved.F});
+    analyzer = {w, offset: saved.offset, label: saved.label};
+  }
+  busy = true; setRecording(false);
+  try { await runAnalysis(analyzer.w, {type:'realign'}, analyzer.offset, analyzer.label + ' (re-detected)'); }
+  catch (err){ $('syncStatus').textContent = 'Re-detect failed: ' + err.message; }
+  busy = false;
+};
+$('recBtn').addEventListener('click', () => showConf(null));
+
+$('bpmIn').value = state.bpm;
+$('bpmIn').onchange = e => { state.bpm = Math.max(0, +e.target.value || 0); save(); };
+
+/* ---------- sync from time-synced lyrics (LRCLIB) ---------- */
+$('lrcIn').value = state.lrc || $('lrcIn').value;
+async function syncLyrics(){
+  const m = $('lrcIn').value.match(/(\d+)\D*$/);
+  if (!m) throw new Error('paste an LRCLIB track link, like https://lrclib.net/tracks/6341652');
+  $('syncStatus').textContent = 'Fetching synced lyrics…';
+  const r = await fetch('https://lrclib.net/api/get/' + m[1]);
+  if (!r.ok) throw new Error('LRCLIB returned ' + r.status);
+  const d = await r.json();
+  let lines = d.lyricsfile ? parseLyricsFile(d.lyricsfile) : [];
+  const wordLevel = lines.some(l => l.words.length);
+  if (!wordLevel) lines = d.syncedLyrics ? parseLRC(d.syncedLyrics, d.duration) : [];
+  if (!lines.length) throw new Error('that track has no time-synced lyrics');
+  const res = lyricSync(sections, events, lines, d.duration || player.duration());
+  state.times = res.times.slice();
+  state.anchor = res.conf.map(c => c === 1); state.manual = Array(events.length).fill(false);
+  state.lyricTimes = res.times.slice(); state.lineStart = res.lineStart;
+  state.lrc = $('lrcIn').value; save(); markRec(); showConf(res.conf);
+  return {res, wordLevel, name: d.trackName};
+}
+$('lrcBtn').onclick = async () => {
+  if (busy) return;
+  if (state.times.some(t => t != null) && !confirm('Replace the current timings with ones from the synced lyrics?')) return;
+  busy = true; setRecording(false); dropAnalyzer();
+  try {
+    const {res, wordLevel, name} = await syncLyrics();
+    const est = res.conf.filter(c => !c).length;
+    $('syncStatus').textContent = `Synced from ${wordLevel ? 'word' : 'line'}-timed lyrics ("${name}", ${res.matchedLines}/${res.totalLines} lines matched). ` +
+      `${est} chords with no sung word under them are estimates, underlined in red. Lyric times mark when the singer starts, which can be after the band changes chord; the mic button fixes both.`;
+  } catch (err){ $('syncStatus').textContent = 'Lyric sync failed: ' + err.message; }
+  busy = false;
+};
+
+// first visit to a song with synced lyrics: time the chords from them straight away
+if (!state.times.some(t => t != null) && /\d/.test($('lrcIn').value) && events.length){
+  setTimeout(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const {res, wordLevel} = await syncLyrics();
+      const est = res.conf.filter(c => !c).length;
+      $('syncStatus').textContent = `Timed automatically from ${wordLevel ? 'word' : 'line'}-synced lyrics (${res.matchedLines}/${res.totalLines} lines matched). ` +
+        (est ? `${est} chords with no sung word under them are estimates (red); use the mic button to place them from the audio.` : '');
+    } catch (err){ $('syncStatus').textContent = 'Couldn\'t time from lyrics automatically: ' + err.message; }
+    busy = false;
+  }, 300);
+}
+
+/* ---------- microphone mode (hybrid with lyrics) ---------- */
+// The page plays the Spotify track out loud and analyzes what the mic hears. Only per-frame note
+// measurements are kept (in the worker); no audio is stored. Chords pinned by the synced lyrics
+// stay put; the audio only decides the rest.
+const WORKLET = `class Grab extends AudioWorkletProcessor{
+  constructor(){ super(); this.b = new Float32Array(4096); this.n = 0; }
+  process(inputs){ const c = inputs[0] && inputs[0][0];
+    if (c) for (let i = 0; i < c.length; i++){ this.b[this.n++] = c[i];
+      if (this.n === 4096){ this.port.postMessage(this.b, [this.b.buffer]); this.b = new Float32Array(4096); this.n = 0; } }
+    return true; } }
+registerProcessor('grab', Grab);`;
+const MIC_LABEL = '🎤 Hybrid: lyrics + listen (mic)';
+let mic = null;
+const median = a => { const b = [...a].sort((x,y) => x-y); return b[b.length >> 1]; };
+async function startMic(){
+  if (busy) return;
+  if (player.kind !== 'spotify' || !sp){ alert('Load the Spotify track first. Mic mode plays it through your speakers and listens.'); return; }
+  const st = $('syncStatus');
+  busy = true; setRecording(false); dropAnalyzer();
+  // pin chords from the synced lyrics first, unless that's already done
+  if (!state.anchor.some(Boolean) && /\d/.test($('lrcIn').value)){
+    try { await syncLyrics(); } catch (err){ st.textContent = 'Lyrics unavailable (' + err.message + '); detecting from audio alone.'; }
+  } else if (!state.anchor.some(Boolean) && !state.manual.some(Boolean) && state.times.some(t => t != null) && !confirm('Replace the current timings with auto-detected ones?')){ busy = false; return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  } catch (err){ st.textContent = 'Microphone blocked: ' + err.message; busy = false; return; }
+  const ctx = new AudioContext(); await ctx.resume();
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type:'text/javascript'})));
+  const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'grab'), mute = ctx.createGain();
+  mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  const w = new Worker('dsp.js');
+  w.postMessage({type:'streamStart', SR: ctx.sampleRate});
+  mic = {stream, ctx, node, w, samples:0, offs:[], level:0, SR: ctx.sampleRate, played:false};
+  node.port.onmessage = e => {
+    if (!mic) return;
+    const x = e.data; mic.samples += x.length;
+    let pk = 0; for (let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if (a > pk) pk = a; }
+    mic.level = Math.max(pk, mic.level*0.85);
+    // song position minus mic-timeline position: constant while the track plays without pausing
+    if (player.playing() && player.time() > 0.5){ mic.played = true; mic.offs.push(player.time() - mic.samples/mic.SR); }
+    w.postMessage({type:'chunk', x}, [x.buffer]);
+    const bars = Math.min(10, Math.round(Math.sqrt(mic.level)*14));
+    st.textContent = `Listening ${fmt(mic.samples/mic.SR)}  mic ${'▮'.repeat(bars)}${'▯'.repeat(10-bars)}` +
+      (mic.level < 0.01 ? ' (too quiet: turn the speakers up)' : mic.level > 0.95 ? ' (clipping: turn down a bit)' : '') +
+      (mic.played ? '' : ' · press Play if the song hasn\'t started');
+    if (mic.played && player.duration() && player.time() >= player.duration() - 0.4) stopMic(true);
+  };
+  $('micBtn').classList.add('on'); $('micBtn').textContent = '■ Stop listening & detect';
+  player.seek(0);
+  if (!player.playing()) player.toggle();
+}
+async function stopMic(analyze){
+  if (!mic) return;
+  const m = mic; mic = null;
+  m.stream.getTracks().forEach(t => t.stop()); m.node.port.onmessage = null; m.ctx.close();
+  $('micBtn').classList.remove('on'); $('micBtn').textContent = MIC_LABEL;
+  if (player.playing()) player.toggle();
+  const st = $('syncStatus');
+  if (!analyze || m.offs.length < 20){ m.w.terminate(); busy = false; st.textContent = analyze ? 'Didn\'t hear enough of the song to detect anything.' : 'Stopped listening.'; return; }
+  const offset = median(m.offs);
+  const sorted = [...m.offs].sort((a,b) => a-b);
+  const spread = sorted[Math.floor(sorted.length*0.9)] - sorted[Math.floor(sorted.length*0.1)];
+  const hybrid = events.some((e,i) => isPinned(i));
+  try {
+    await runAnalysis(m.w, {type:'streamEnd'}, offset, hybrid ? 'Lyrics + mic' : 'Mic');
+    st.textContent +=
+      (spread > 0.5 ? ' Playback seemed to pause or skip while listening, so timings after that may be off.' : '') +
+      (player.duration() && m.samples/m.SR < player.duration() - 5 ? ' You stopped before the end, so chords after that point are guesses.' : '');
+  } catch (err){ m.w.terminate(); st.textContent = 'Auto-detect failed: ' + err.message; }
+  busy = false;
+}
+$('micBtn').onclick = () => mic ? stopMic(true) : startMic();
+
+
+/* ---------- click chords / loop ---------- */
+let loop = null;
+$('sheet').addEventListener('click', e => {
+  const lb = e.target.closest('button.loop');
+  if (lb){
+    const s = sections[+lb.dataset.s];
+    if (loop && loop.btn === lb){ loop = null; lb.classList.remove('on'); return; }
+    const start = state.times[s.first];
+    const end = s.end < events.length ? state.times[s.end] : player.duration();
+    if (start == null || !end){ alert('Record timings for this section (and the first chord after it) before looping it.'); return; }
+    document.querySelectorAll('button.loop.on').forEach(b => b.classList.remove('on'));
+    loop = {start, end, btn:lb}; lb.classList.add('on'); player.seek(start);
+    return;
+  }
+  const ch = e.target.closest('.ch[data-i]'); if (!ch) return;
+  const i = +ch.dataset.i;
+  if (recording){ recIdx = i; markRec(); return; }
+  if (state.times[i] != null) player.seek(state.times[i] - state.offset);
+  else { selected = i; setRecording(true); }
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text]')) return;
+  if (e.code === 'Space'){ e.preventDefault(); recording ? tap() : player.toggle(); }
+  else if (e.key === 'Backspace' && recording){ e.preventDefault(); undo(); }
+  else if (e.key === 'Escape' && mic) stopMic(false);
+  else if (e.key === 'Escape' && recording) setRecording(false);
+  else if (e.key === 'r' || e.key === 'R') setRecording(!recording);
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); player.seek(player.time() - 5); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); player.seek(player.time() + 5); }
+  else if (e.key === '[') setOffset(state.offset - 0.05);
+  else if (e.key === ']') setOffset(state.offset + 0.05);
+});
+// If the Spotify iframe grabs focus, hand keyboard control back to the page
+window.addEventListener('blur', () => setTimeout(() => {
+  if (document.activeElement && document.activeElement.tagName === 'IFRAME'){ document.activeElement.blur(); window.focus(); }
+}, 60));
+
+/* ---------- display loop ---------- */
+let cur = -2, curLine = null;
+function currentIndex(t){
+  let best = -1;
+  for (let i = 0; i < events.length; i++){ const ti = state.times[i]; if (ti == null) continue; if (ti <= t) best = i; else break; }
+  return best;
+}
+function setCurrent(i){
+  if (spans[cur]) spans[cur].classList.remove('now');
+  cur = i;
+  const now = events[i], next = events[i+1] ?? (i < 0 ? events[0] : null);
+  $('nowName').textContent = now ? now.name : '–'; $('nowDg').innerHTML = now ? diagram(now.name) : '';
+  $('nextName').textContent = next ? next.name : '–'; $('nextDg').innerHTML = next ? diagram(next.name) : '';
+  if (spans[i]){
+    spans[i].classList.add('now');
+    const line = spans[i].closest('.line');
+    if (line !== curLine){
+      if (curLine) curLine.classList.remove('cur');
+      curLine = line; line.classList.add('cur');
+      if (!recording) line.scrollIntoView({block:'center', behavior:'smooth'});
+    }
+  }
+}
+function tick(){
+  const raw = player.time();
+  if (loop && player.playing() && raw >= loop.end) player.seek(loop.start);
+  const t = raw + state.offset;
+  const i = currentIndex(t);
+  if (i !== cur) setCurrent(i);
+  const a = state.times[i], b = state.times[i+1];
+  $('progFill').style.width = (a != null && b != null && b > a) ? Math.min(100, (t-a)/(b-a)*100) + '%' : '0';
+  $('timeOut').textContent = fmt(raw) + (player.duration() ? ' / ' + fmt(player.duration()) : '');
+  $('playBtn').textContent = player.playing() ? '❚❚ Pause' : '▶ Play';
+  requestAnimationFrame(tick);
+}
+setCurrent(-1); markRec(); requestAnimationFrame(tick);
+if (state.uri){ $('uriIn').value = state.uri; loadSpotify(state.uri); }
+</script>
+
+</body>
+</html>
