@@ -37,3 +37,8 @@ Set them on the home page under **⚙ API keys** (saved to `config.json`, not tr
 | Spotify Client ID + secret ([dashboard](https://developer.spotify.com/dashboard), redirect URI `http://127.0.0.1:8765/`) | find songs by name, exact track details |
 | GetSongBPM ([getsongbpm.com/api](https://getsongbpm.com/api)) | tempo, key and time signature |
 | Brave Search ([api-dashboard.search.brave.com](https://api-dashboard.search.brave.com/)) | find Ultimate Guitar tabs automatically |
+
+## Credits
+
+Tempo, key and time signature data provided by [GetSongBPM](https://getsongbpm.com).
+Synced lyrics from [LRCLIB](https://lrclib.net). Track details from the Spotify Web API.

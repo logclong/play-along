@@ -154,18 +154,14 @@ def getsongbpm(title, artist):
     key = config().get("getsongbpm_api_key")
     if not key:
         return None
-    lookup = f"song:{title}" + (f" artist:{artist}" if artist else "")
-    last = None
-    for base in ("https://api.getsong.co", "https://api.getsongbpm.com"):
-        try:
-            url = f"{base}/search/?" + urllib.parse.urlencode({"api_key": key, "type": "both", "lookup": lookup})
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=12) as r:
-                d = json.load(r)
-            break
-        except Exception as e:
-            last = e; d = None
-    if d is None:
-        raise last
+    base = "https://api.getsong.co"                             # docs v1.3; old domain redirects here
+    hdrs = {"User-Agent": UA, "X-API-KEY": key}                 # header keeps the key out of URLs
+    if artist:
+        url = f"{base}/search/?" + urllib.parse.urlencode({"type": "both", "lookup": f"song:{title} artist:{artist}", "limit": 10})
+    else:
+        url = f"{base}/search/?" + urllib.parse.urlencode({"type": "song", "lookup": title, "limit": 30})
+    with urllib.request.urlopen(urllib.request.Request(url, headers=hdrs), timeout=12) as r:
+        d = json.load(r)
     items = d.get("search") if isinstance(d.get("search"), list) else []
     want_t, want_a = slug(title), slug(artist)
     def score(x):
@@ -177,8 +173,8 @@ def getsongbpm(title, artist):
     it = items[0]
     if not it.get("tempo") and it.get("id"):                    # details live on the song endpoint
         try:
-            url = f"{base}/song/?" + urllib.parse.urlencode({"api_key": key, "id": it["id"]})
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=12) as r:
+            url = f"{base}/song/?" + urllib.parse.urlencode({"id": it["id"]})
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdrs), timeout=12) as r:
                 it = (json.load(r).get("song") or it)
         except Exception:
             pass
@@ -187,7 +183,10 @@ def getsongbpm(title, artist):
         tempo = float(tempo); tempo = int(tempo) if tempo.is_integer() else tempo
     except (TypeError, ValueError):
         tempo = None
-    out = {"bpm": tempo, "key": it.get("key_of") or it.get("song_key"), "timeSig": it.get("time_sig"),
+    ts = it.get("time_sig")                                     # "4/4" in examples, integer per the field table
+    if isinstance(ts, (int, float)) or (isinstance(ts, str) and ts.strip().isdigit()):
+        ts = f"{int(ts)}/4"
+    out = {"bpm": tempo, "key": it.get("key_of") or it.get("song_key"), "timeSig": ts or None,
            "source": "GetSongBPM", "link": it.get("uri") or "https://getsongbpm.com"}
     if not out["bpm"]:
         raise ValueError("GetSongBPM has no tempo for this song")
